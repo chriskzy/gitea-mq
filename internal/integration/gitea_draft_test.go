@@ -19,7 +19,11 @@ func TestGiteaDraftPR(t *testing.T) {
 	api := testutil.NewGiteaAPI(giteaServer.URL)
 	api.CreateToken(t)
 	const repoName = "draft-pr"
-	api.MustDo(t, "POST", "/user/repos", `{"name": "`+repoName+`", "auto_init": true, "default_branch": "main"}`)
+	api.MustDo(t, "POST", "/user/repos", `{"name": "`+repoName+`", "auto_init": false, "default_branch": "main"}`)
+	if err := giteaServer.PatchRepoHooks("testuser", repoName); err != nil {
+		t.Fatal(err)
+	}
+	api.MustDo(t, "POST", "/repos/testuser/"+repoName+"/contents/README.md", `{"content": "aW5pdA==", "message": "init"}`)
 	api.MustDo(t, "POST", "/repos/testuser/"+repoName+"/contents/a.txt",
 		`{"content": "YQ==", "message": "a", "new_branch": "feature"}`)
 

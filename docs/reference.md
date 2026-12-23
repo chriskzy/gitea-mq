@@ -556,7 +556,9 @@ The publish workflow adds OCI revision and creation labels to both image
 configs before pushing to GHCR. The local Nix archive is independent of
 commit metadata and can be reused when its build inputs stay the same.
 The workflow pushes the SHA tag first and verifies both platform configs by
-registry digest before updating branch and release tags.
+registry digest before updating branch and release tags. It publishes only
+after the package tests, lint and formatting checks pass, and a branch tag
+moves only when the built commit is still the branch tip.
 To verify an image without pushing it, run the workflow manually with
 `publish` disabled.
 

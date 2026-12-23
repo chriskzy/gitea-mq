@@ -22,7 +22,11 @@ func TestGiteaJobLogEndpoints(t *testing.T) {
 	api := testutil.NewGiteaAPI(gs.URL)
 	api.CreateToken(t)
 	const repoName = "joblog"
-	api.MustDo(t, "POST", "/user/repos", `{"name": "`+repoName+`", "auto_init": true, "default_branch": "main"}`)
+	api.MustDo(t, "POST", "/user/repos", `{"name": "`+repoName+`", "auto_init": false, "default_branch": "main"}`)
+	if err := gs.PatchRepoHooks("testuser", repoName); err != nil {
+		t.Fatal(err)
+	}
+	api.MustDo(t, "POST", "/repos/testuser/"+repoName+"/contents/README.md", `{"content": "aW5pdA==", "message": "init"}`)
 
 	if body := string(api.MustDo(t, "GET", "/repos/testuser/"+repoName+"/actions/runs", "")); !strings.Contains(body, `"workflow_runs"`) {
 		t.Fatalf("runs response lacks workflow_runs: %s", body)
