@@ -11,11 +11,18 @@ on:
         description: Push the prepared image to GHCR
         type: boolean
         default: true
+# Grouped by commit so every commit on main gets its sha- image, even when
+# several PRs merge in quick succession.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ github.sha }}
   cancel-in-progress: true
 jobs:
+  checks:
+    permissions:
+      contents: read
+    uses: ./.github/workflows/checks.yml
   build:
+    needs: checks
     runs-on: ubuntu-latest
     permissions:
       packages: write
@@ -89,4 +96,13 @@ jobs:
           TAGS: ${{ steps.meta.outputs.tags }}
         run: |
           regctl registry login "$REGISTRY" -u "$GITHUB_ACTOR" --pass-stdin <<< "$REGCTL_PASSWORD"
+          # Builds of different commits can finish out of order: only the
+          # branch tip may move the branch tag. The sha- tag is always pushed.
+          if [[ "$GITHUB_REF" == refs/heads/* ]]; then
+            tip=$(git ls-remote origin "$GITHUB_REF")
+            if [[ "${tip%%[[:space:]]*}" != "$GITHUB_SHA" ]]; then
+              echo "$GITHUB_REF has moved on from $GITHUB_SHA, pushing only the sha tag"
+              TAGS=""
+            fi
+          fi
           bash bin/publish-image.sh ocidir://local:gitea-mq "$GITHUB_SHA" "$REGISTRY/$IMAGE_NAME" <<< "$TAGS"

@@ -1,0 +1,35 @@
+name: Checks
+on:
+  pull_request:
+  # The image workflow calls this before publishing from main or a tag.
+  workflow_call:
+permissions:
+  contents: read
+jobs:
+  check:
+    name: ${{ matrix.check }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        check:
+          # Builds the package and runs go test with PostgreSQL and Gitea.
+          - package-gitea-mq
+          - golangci-lint
+          - formatting
+    # Scoped to PRs: runs called for main or a tag must never replace each other.
+    concurrency:
+      group: checks-${{ matrix.check }}-${{ github.event.pull_request.number || github.run_id }}
+      cancel-in-progress: true
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086 # v31
+        with:
+          extra_nix_config: |
+            extra-substituters = https://cache.thalheim.io
+            extra-trusted-public-keys = cache.thalheim.io-1:R7msbosLEZKrxk/lKxf9BTjOOH7Ax3H0Qj0/6wiHOgc=
+      - name: Run check
+        run: nix build ".#checks.x86_64-linux.${{ matrix.check }}" --no-link --print-build-logs
